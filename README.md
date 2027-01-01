@@ -52,4 +52,4 @@ issues of its own repository.
 
 ## Licence
 
-[GPL-3.0](LICENSE) for the files here. Each program has its own.
+[BSD-2-Clause](LICENSE) for the files here, like Homebrew, from which the workflows come. Each program has its own licence.
