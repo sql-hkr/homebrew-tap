@@ -1,6 +1,6 @@
 name: brew bump
 
-# Looks for new versions from here, so that the repositories of the programs need no key to this one.
+# Opens a pull request for each new version. It looks from here, so that the repositories of the programs need no key to this one.
 on:
   schedule:
     - cron: "35 21 * * *"
@@ -16,6 +16,9 @@ jobs:
   look:
     runs-on: macos-26
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       casks: ${{ steps.new.outputs.casks }}
     steps:
@@ -27,10 +30,16 @@ jobs:
         id: new
         env:
           TAP: ${{ steps.brew.outputs.tap-name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           brew livecheck --cask --json --tap="$TAP" > all.json
           jq . all.json
-          echo "casks=$(jq -c '[.[] | select(.version.outdated) | {name: .cask, version: .version.latest}]' all.json)" >> "$GITHUB_OUTPUT"
+          # A version that has had a pull request, open or closed, is left to a person. Those of forks do not count.
+          had=$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --json headRefName,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not) | .headRefName]')
+          casks=$(jq -c --argjson had "$had" '[.[] | select(.version.outdated)
+            | {name: .cask, version: .version.latest, branch: "bump-\(.cask)-\(.version.latest)"} | select(.branch | IN($had[]) | not)]' all.json)
+          echo "casks=$casks" >> "$GITHUB_OUTPUT"
           jq -e 'all(.[]; .status != "error")' all.json
 
   # Each on its own, so that one that fails does not hold up the others.
@@ -39,17 +48,19 @@ jobs:
     if: ${{ !cancelled() && needs.look.outputs.casks != '' && needs.look.outputs.casks != '[]' }}
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         cask: ${{ fromJSON(needs.look.outputs.casks) }}
     name: ${{ matrix.cask.name }}
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 10
     permissions:
+      actions: write
       contents: write
+      pull-requests: write
     env:
       NAME: ${{ matrix.cask.name }}
       VERSION: ${{ matrix.cask.version }}
+      BRANCH: ${{ matrix.cask.branch }}
     steps:
       - name: Set up Homebrew
         id: brew
@@ -60,17 +71,19 @@ jobs:
       - name: Change the cask
         env:
           TAP: ${{ steps.brew.outputs.tap-name }}
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          brew bump-cask-pr --write-only --commit --version="$VERSION" "$TAP/$NAME"
+        run: brew bump-cask-pr --write-only --version="$VERSION" "$TAP/$NAME"
 
-      # A push from here starts no other workflow, so the test runs before it.
-      - name: Test it
-        run: brew test-bot --only-casks --testing-casks="$NAME"
-
-      - name: Push it
+      - name: Open a pull request
         working-directory: ${{ steps.brew.outputs.repository-path }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git pull --rebase origin "$GITHUB_REF_NAME"
-          git push origin "HEAD:$GITHUB_REF_NAME"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -am "build: raise $NAME to $VERSION"
+          git push --force origin "$BRANCH"
+          gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" --title "build: raise $NAME to $VERSION" \
+            --body "A new version has been released. Merge this when the check \`test-bot\` has passed, or close it to skip this version."
+          # A pull request from here runs no test until someone allows it, but one that is started counts for it.
+          gh workflow run tests.yml --ref "$BRANCH"
