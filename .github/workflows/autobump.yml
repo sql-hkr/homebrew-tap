@@ -1,54 +1,76 @@
 name: brew bump
 
-# Looks for a new version of Shaku from here, so that the repository of Shaku needs no key to this one.
+# Looks for new versions from here, so that the repositories of the programs need no key to this one.
 on:
   schedule:
     - cron: "35 21 * * *"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
-  autobump:
+  look:
     runs-on: macos-26
-    timeout-minutes: 20
-    env:
-      CASK: ${{ github.repository_owner }}/tap/shaku
+    timeout-minutes: 10
+    outputs:
+      casks: ${{ steps.new.outputs.casks }}
     steps:
       - name: Set up Homebrew
         id: brew
-        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+        uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c # 2026.12.28.1
+
+      - name: Look for new versions
+        id: new
+        env:
+          TAP: ${{ steps.brew.outputs.tap-name }}
+        run: |
+          brew livecheck --cask --json --tap="$TAP" > all.json
+          jq . all.json
+          echo "casks=$(jq -c '[.[] | select(.version.outdated) | {name: .cask, version: .version.latest}]' all.json)" >> "$GITHUB_OUTPUT"
+          jq -e 'all(.[]; .status != "error")' all.json
+
+  # Each on its own, so that one that fails does not hold up the others.
+  bump:
+    needs: look
+    if: ${{ !cancelled() && needs.look.outputs.casks != '' && needs.look.outputs.casks != '[]' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        cask: ${{ fromJSON(needs.look.outputs.casks) }}
+    name: ${{ matrix.cask.name }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      NAME: ${{ matrix.cask.name }}
+      VERSION: ${{ matrix.cask.version }}
+    steps:
+      - name: Set up Homebrew
+        id: brew
+        uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c # 2026.12.28.1
         with:
           token: ${{ github.token }}
 
-      - name: Look for a new version
-        id: new
-        run: |
-          version=$(brew livecheck --cask --json "$CASK" | jq -er '.[0].version | if .outdated then .latest else "" end')
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Set up git
-        if: steps.new.outputs.version
+      - name: Change the cask
+        env:
+          TAP: ${{ steps.brew.outputs.tap-name }}
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-      - name: Change the cask
-        if: steps.new.outputs.version
-        env:
-          VERSION: ${{ steps.new.outputs.version }}
-        run: brew bump-cask-pr --write-only --commit --version="$VERSION" "$CASK"
+          brew bump-cask-pr --write-only --commit --version="$VERSION" "$TAP/$NAME"
 
       # A push from here starts no other workflow, so the test runs before it.
       - name: Test it
-        if: steps.new.outputs.version
-        run: brew test-bot --only-casks --testing-casks=shaku
+        run: brew test-bot --only-casks --testing-casks="$NAME"
 
       - name: Push it
-        if: steps.new.outputs.version
         working-directory: ${{ steps.brew.outputs.repository-path }}
-        run: git push origin "HEAD:$GITHUB_REF_NAME"
+        run: |
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"

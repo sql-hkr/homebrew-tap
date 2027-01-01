@@ -1,6 +1,6 @@
 name: brew test-bot
 
-# From `brew tap-new`, without the parts for formulae and bottles, which this tap does not have.
+# From `brew tap-new`, without the parts for formulae and bottles, as this tap has only casks.
 on:
   push:
     branches: [main]
@@ -17,10 +17,11 @@ concurrency:
 jobs:
   test-bot:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+        id: brew
+        uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c # 2026.12.28.1
 
       - run: brew test-bot --only-cleanup-before
 
@@ -28,5 +29,9 @@ jobs:
 
       - run: brew test-bot --only-tap-syntax
 
-      # Downloads, audits, installs and uninstalls it.
-      - run: brew test-bot --only-casks --testing-casks=shaku
+      # Downloads, audits, installs and uninstalls every cask.
+      - name: Test the casks
+        working-directory: ${{ steps.brew.outputs.repository-path }}
+        run: |
+          casks=$(find Casks -name '*.rb' -exec basename {} .rb \; | sort | paste -sd, -)
+          brew test-bot --only-casks --testing-casks="$casks"

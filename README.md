@@ -1,31 +1,41 @@
 # sql-hkr/tap
 
-A [Homebrew](https://brew.sh) tap for [Shaku](https://github.com/sql-hkr/shaku), a light and fast 2D CAD program with a command line, which
-reads and writes the files of Jw_cad and lets AI draw.
+A [Homebrew](https://brew.sh) tap for the programs of [sql-hkr](https://github.com/sql-hkr).
+
+| Name | Program | Needs |
+|---|---|---|
+| `shaku` | [Shaku](https://github.com/sql-hkr/shaku), a light and fast 2D CAD program \* | macOS, Apple silicon |
+
+\* Not signed yet, so macOS blocks it the first time: try to open it, then go to System Settings → Privacy & Security and choose Open Anyway.
+macOS may ask again after an update.
 
 ## Install
 
-Needs a Mac with Apple silicon.
+With a name from the table:
 
 ```bash
 brew install --cask sql-hkr/tap/shaku
 ```
 
-This installs the app and the command `shaku`. Shaku is not signed yet, so macOS blocks it the first time: try to open it, then go to
-System Settings → Privacy & Security and choose Open Anyway.
+If you have installed the app in another way before, move it to the Trash first. Your settings stay.
 
-If you have installed Shaku from the disk image before, move the app to the Trash first. Settings and drawings stay.
+In a `Brewfile`:
+
+```ruby
+tap "sql-hkr/tap"
+cask "sql-hkr/tap/shaku"
+```
 
 ## Update
 
-Quit Shaku, then:
+Quit the app, then:
 
 ```bash
 brew update
 brew upgrade --cask shaku
 ```
 
-A new version arrives here within a day of its release. macOS may ask again whether to open it.
+New versions arrive here within a day of their release.
 
 ## Uninstall
 
@@ -33,13 +43,13 @@ A new version arrives here within a day of its release. macOS may ask again whet
 brew uninstall --cask shaku
 ```
 
-Settings, copies for recovery and earlier versions of drawings stay. To move them to the Trash as well, add `--zap`.
+Your settings stay. To move them to the Trash as well, with all that the app keeps beside them, add `--zap`.
 
 ## Problems
 
-Problems with the installation belong in the [issues here](https://github.com/sql-hkr/homebrew-tap/issues), those with the program in the
-[issues of Shaku](https://github.com/sql-hkr/shaku/issues).
+Problems with the installation belong in the [issues here](https://github.com/sql-hkr/homebrew-tap/issues), those with a program in the
+issues of its own repository.
 
 ## Licence
 
-[GPL-3.0](LICENSE), like Shaku.
+[GPL-3.0](LICENSE) for the files here. Each program has its own.
