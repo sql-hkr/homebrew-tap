@@ -85,5 +85,5 @@ jobs:
           git push --force origin "$BRANCH"
           gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" --title "build: raise $NAME to $VERSION" \
             --body "A new version has been released. Merge this when the check \`test-bot\` has passed, or close it to skip this version."
-          # A pull request from here runs no test until someone allows it, but one that is started counts for it.
+          # A pull request from here runs no test until someone allows it, so start it. tests.yml reports the result.
           gh workflow run tests.yml --ref "$BRANCH"
