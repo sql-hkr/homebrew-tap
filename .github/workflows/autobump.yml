@@ -35,7 +35,7 @@ jobs:
           brew livecheck --cask --json --tap="$TAP" > all.json
           jq . all.json
           # A version that has had a pull request, open or closed, is left to a person. Those of forks do not count.
-          had=$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --limit 200 --json headRefName,isCrossRepository \
+          had=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json headRefName,isCrossRepository \
             --jq '[.[] | select(.isCrossRepository | not) | .headRefName]')
           casks=$(jq -c --argjson had "$had" '[.[] | select(.version.outdated)
             | {name: .cask, version: .version.latest, branch: "bump-\(.cask)-\(.version.latest)"} | select(.branch | IN($had[]) | not)]' all.json)
