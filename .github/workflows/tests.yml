@@ -1,0 +1,32 @@
+name: brew test-bot
+
+# From `brew tap-new`, without the parts for formulae and bottles, which this tap does not have.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-bot:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+
+      - run: brew test-bot --only-cleanup-before
+
+      - run: brew test-bot --only-setup
+
+      - run: brew test-bot --only-tap-syntax
+
+      # Downloads, audits, installs and uninstalls it.
+      - run: brew test-bot --only-casks --testing-casks=shaku

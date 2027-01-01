@@ -1,0 +1,54 @@
+name: brew bump
+
+# Looks for a new version of Shaku from here, so that the repository of Shaku needs no key to this one.
+on:
+  schedule:
+    - cron: "35 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  autobump:
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      CASK: ${{ github.repository_owner }}/tap/shaku
+    steps:
+      - name: Set up Homebrew
+        id: brew
+        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
+        with:
+          token: ${{ github.token }}
+
+      - name: Look for a new version
+        id: new
+        run: |
+          version=$(brew livecheck --cask --json "$CASK" | jq -er '.[0].version | if .outdated then .latest else "" end')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Set up git
+        if: steps.new.outputs.version
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Change the cask
+        if: steps.new.outputs.version
+        env:
+          VERSION: ${{ steps.new.outputs.version }}
+        run: brew bump-cask-pr --write-only --commit --version="$VERSION" "$CASK"
+
+      # A push from here starts no other workflow, so the test runs before it.
+      - name: Test it
+        if: steps.new.outputs.version
+        run: brew test-bot --only-casks --testing-casks=shaku
+
+      - name: Push it
+        if: steps.new.outputs.version
+        working-directory: ${{ steps.brew.outputs.repository-path }}
+        run: git push origin "HEAD:$GITHUB_REF_NAME"
