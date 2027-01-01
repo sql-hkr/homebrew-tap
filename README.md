@@ -35,7 +35,7 @@ brew update
 brew upgrade --cask shaku
 ```
 
-New versions arrive here within a day of their release.
+New versions arrive here soon after their release.
 
 ## Uninstall
 

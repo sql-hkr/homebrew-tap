@@ -23,11 +23,11 @@ mended in its own repository. Prefer Homebrew's own tools to scripts of our own,
 | `Casks/` | one cask per app; the file has the name of the cask |
 | `audit_exceptions/github_prerelease_allowlist.json` | casks whose releases on GitHub may be marked as pre-releases |
 | `.github/workflows/tests.yml` | checks the style, and audits, installs and uninstalls every cask, on pushes to `main` and pull requests |
-| `.github/workflows/autobump.yml` | every day: looks for new versions, and changes, tests and pushes each cask that has one |
+| `.github/workflows/autobump.yml` | every day: looks for new versions and opens a pull request for each, with its test |
 | `.github/dependabot.yml` | keeps the actions up to date, which are pinned to commits |
 
-The workflows come from `brew tap-new` and find the casks by themselves. A new version goes to `main` without a pull request: its release has
-already been looked at and published by a person, and a pull request by GitHub's token runs no test until someone allows it.
+The workflows come from `brew tap-new` and find the casks by themselves. `main` takes only pull requests that have passed `test-bot` and that a
+person has approved. A version whose pull request was closed is not proposed again; when a newer one comes, close the older pull request.
 
 ## Adding a program
 
