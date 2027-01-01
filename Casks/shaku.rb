@@ -1,6 +1,6 @@
 cask "shaku" do
-  version "0.1.1"
-  sha256 "7005b3c89b5563b3c581fac1d311737bba97cdc4f6a5303a8abe8d03edb1292a"
+  version "0.1.0"
+  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
   url "https://github.com/sql-hkr/shaku/releases/download/v#{version}/shaku-#{version}-macos-arm64.dmg"
   name "Shaku"
